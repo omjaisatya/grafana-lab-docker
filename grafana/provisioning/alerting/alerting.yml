@@ -1,0 +1,161 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: "Local-Webhook-Alerts"
+    receivers:
+      - uid: "local-webhook-receiver"
+        type: "webhook"
+        disableResolveMessage: false
+        settings:
+          url: "http://grafana:3000/api/health"
+          httpMethod: "POST"
+
+policies:
+  - orgId: 1
+    receiver: "Local-Webhook-Alerts"
+    group_by: ["alertname", "grafana_folder"]
+    group_wait: 10s
+    group_interval: 30s
+    repeat_interval: 1h
+
+groups:
+  - orgId: 1
+    name: "Infrastructure-Alerts"
+    folder: "Monitoring"
+    interval: 30s
+    rules:
+      - uid: "high-cpu-alert"
+        title: "High Host CPU Usage Alert"
+        condition: "C"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "PBFA97CFB590B2093"
+            model:
+              expr: "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)"
+              instant: true
+              refId: "A"
+          - refId: "B"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "-100"
+            model:
+              type: "reduce"
+              reducer: "last"
+              expression: "A"
+              refId: "B"
+          - refId: "C"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "-100"
+            model:
+              type: "threshold"
+              expression: "B"
+              conditions:
+                - evaluator:
+                    params: [85]
+                    type: "gt"
+              refId: "C"
+        noDataState: "NoData"
+        execErrState: "Alerting"
+        for: 1m
+        annotations:
+          summary: "Host CPU utilization is above 85%"
+          description: "Instance {{ $labels.instance }} CPU usage is currently {{ $values.B.Value }}%."
+        labels:
+          severity: "warning"
+
+      - uid: "high-memory-alert"
+        title: "High Host Memory Usage Alert"
+        condition: "C"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "PBFA97CFB590B2093"
+            model:
+              expr: "((node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes) * 100"
+              instant: true
+              refId: "A"
+          - refId: "B"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "-100"
+            model:
+              type: "reduce"
+              reducer: "last"
+              expression: "A"
+              refId: "B"
+          - refId: "C"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "-100"
+            model:
+              type: "threshold"
+              expression: "B"
+              conditions:
+                - evaluator:
+                    params: [90]
+                    type: "gt"
+              refId: "C"
+        noDataState: "NoData"
+        execErrState: "Alerting"
+        for: 1m
+        annotations:
+          summary: "Host Memory utilization is above 90%"
+          description: "Host available memory is below 10% (current usage: {{ $values.B.Value }}%)."
+        labels:
+          severity: "critical"
+
+      - uid: "target-unavailable-alert"
+        title: "Prometheus Target Unavailable Alert"
+        condition: "C"
+        data:
+          - refId: "A"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "PBFA97CFB590B2093"
+            model:
+              expr: "up == 0"
+              instant: true
+              refId: "A"
+          - refId: "B"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "-100"
+            model:
+              type: "reduce"
+              reducer: "last"
+              expression: "A"
+              refId: "B"
+          - refId: "C"
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: "-100"
+            model:
+              type: "threshold"
+              expression: "B"
+              conditions:
+                - evaluator:
+                    params: [0]
+                    type: "gt"
+              refId: "C"
+        noDataState: "OK"
+        execErrState: "Alerting"
+        for: 30s
+        annotations:
+          summary: "Prometheus scrape target is down"
+          description: "Target {{ $labels.instance }} (job: {{ $labels.job }}) has been unreachable for > 30s."
+        labels:
+          severity: "critical"

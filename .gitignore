@@ -1,0 +1,17 @@
+# Security: Ignore environment secrets
+.env
+*.env
+!.env.example
+
+# Backup archives and directories
+backups/
+*.tar.gz
+*.bak
+*.tmp
+*.swp
+*~
+
+# Data directories (if local bind-mounted volumes are ever used)
+data/
+prometheus_data/
+grafana_data/
